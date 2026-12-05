@@ -9,6 +9,41 @@ services:
     environment:
       MAILROOM_DB: /data/mailroom.db
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; raise SystemExit(0 if urllib.request.urlopen('http://127.0.0.1:8000/', timeout=5).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+  # 一次性任务：往同一个命名卷写入“旧版 SQLite 卷”演示数据（旧 schema + 旧袋链）。
+  # 用法（全新卷）：
+  #   docker compose down -v
+  #   docker compose --profile seed run --rm seed-legacy
+  #   docker compose up --build -d
+  seed-legacy:
+    build: .
+    profiles: ["seed"]
+    container_name: mailroom-seed-legacy
+    volumes:
+      - mailroom-data:/data
+    environment:
+      MAILROOM_DB: /data/mailroom.db
+    command: ["python", "-m", "app.legacy_seed", "/data/mailroom.db"]
+
+  # 一次性自动化演示：对启动好的 mailroom 跑 tests/demo_http.py（三条主线全断言）。
+  # 用法：
+  #   docker compose --profile demo up --build --abort-on-container-exit --exit-code-from demo
+  demo:
+    build: .
+    profiles: ["demo"]
+    container_name: mailroom-demo
+    environment:
+      BASE: http://mailroom:8000
+    command: ["python", "tests/demo_http.py"]
+    depends_on:
+      mailroom:
+        condition: service_healthy
 
 volumes:
   mailroom-data:
