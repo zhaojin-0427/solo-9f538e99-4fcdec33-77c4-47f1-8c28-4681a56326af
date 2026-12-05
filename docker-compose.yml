@@ -1,0 +1,14 @@
+services:
+  mailroom:
+    build: .
+    container_name: mailroom-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - mailroom-data:/data
+    environment:
+      MAILROOM_DB: /data/mailroom.db
+    restart: unless-stopped
+
+volumes:
+  mailroom-data:
